@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Functional Vocal Pitch Detection UI</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#5b13ec",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#0a0812",
+                        "charcoal": "#121217",
+                        "emerald-soft": "#10b981"
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk"]
+                    },
+                    borderRadius: { "DEFAULT": "0.5rem", "lg": "1rem", "xl": "1.5rem", "full": "9999px" },
+                },
+            },
+        }
+    </script>
+<style type="text/tailwindcss">
+        @layer base {
+            body {
+                font-family: 'Space Grotesk', sans-serif;
+                background-color: #0a0812;
+                color: #f1f5f9;
+            }
+        }
+        .musical-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 50%, #1a142e 0%, #0a0812 100%);
+        }
+        .staff-lines {
+            position: absolute;
+            width: 200%;
+            height: 100%;
+            top: 0;
+            left: -50%;
+            opacity: 0.12;
+            background-image: repeating-linear-gradient(
+                transparent,
+                transparent 48px,
+                rgba(91, 19, 236, 0.4) 48px,
+                rgba(91, 19, 236, 0.4) 49px
+            );
+            transform: rotate(-5deg);
+        }
+        .artistic-note {
+            position: absolute;
+            color: rgba(91, 19, 236, 0.18);
+            font-family: 'Material Icons';
+            user-select: none;
+            filter: blur(2px);
+        }
+        .pitch-graph-container {
+            background: linear-gradient(180deg, rgba(91, 19, 236, 0.08) 0%, rgba(18, 18, 23, 1) 100%);
+        }
+        .glass-panel {
+            background-color: rgba(18, 18, 23, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+        .waveform-svg {
+            filter: drop-shadow(0 0 8px rgba(91, 19, 236, 0.4));
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 48;
+        }
+        .mic-button-glow {
+            box-shadow: 0 0 40px 10px rgba(91, 19, 236, 0.5);
+        }
+    </style>
+</head>
+<body class="min-h-screen font-display relative">
+<input type="file" id="audioInput" accept=".wav" class="hidden">
+<div class="musical-backdrop">
+<div class="staff-lines"></div>
+<div class="staff-lines !top-1/2 !opacity-5" style="transform: rotate(10deg);"></div>
+<span class="artistic-note text-[280px] top-[5%] -left-20 rotate-12 opacity-30">music_note</span>
+<span class="artistic-note text-[220px] bottom-[10%] right-[2%] -rotate-12 opacity-25">library_music</span>
+<span class="artistic-note text-[180px] top-[35%] right-[10%] rotate-45 opacity-20">music_video</span>
+<span class="artistic-note text-[320px] -bottom-24 left-1/4 -rotate-6 opacity-25">audiotrack</span>
+<span class="artistic-note text-[140px] top-[60%] left-[5%] rotate-[30deg] opacity-15">queue_music</span>
+<div class="fixed top-0 right-0 -translate-y-1/2 translate-x-1/2 w-[800px] h-[800px] bg-primary/20 rounded-full blur-[140px]"></div>
+<div class="fixed bottom-0 left-0 translate-y-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-blue-600/10 rounded-full blur-[120px]"></div>
+</div>
+<main class="relative z-10 max-w-4xl mx-auto px-6 py-8 md:py-10 flex flex-col items-center">
+<header class="text-center mb-7 space-y-3">
+<h1 class="text-5xl md:text-6xl font-bold tracking-tight text-white leading-tight">
+                Vocal Pitch Detection <span class="text-primary-400">System</span>
+</h1>
+<p class="text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed font-light">
+                An AI system designed to analyze and assess vocal pitch accuracy.
+            </p>
+</header>
+<div class="w-full max-w-md mb-6">
+<div class="glass-panel p-1 rounded-full flex">
+<button onclick="document.getElementById('audioInput').click()" class="flex-1 py-2.5 px-6 rounded-full text-sm font-semibold transition-all text-slate-400 hover:text-white">
+                    Upload WAV File
+                </button>
+<button class="flex-1 py-2.5 px-6 rounded-full text-sm font-semibold transition-all bg-primary text-white shadow-lg shadow-primary/20">
+                    Real-time Singing
+                </button>
+</div>
+</div>
+<div class="w-full max-w-3xl mb-7">
+<div class="glass-panel rounded-2xl p-0 min-h-[250px] relative overflow-hidden flex flex-col items-center justify-center transition-all hover:border-primary/40 group">
+<div class="relative w-full flex flex-col items-center justify-center py-8">
+<div class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-60">
+<svg class="waveform-svg w-full h-32" preserveAspectRatio="none" viewBox="0 0 1000 100">
+<path class="opacity-40" d="M0 50 Q 50 20 100 50 T 200 50 T 300 50 T 400 50 T 500 50 T 600 50 T 700 50 T 800 50 T 900 50 T 1000 50" fill="none" stroke="#5b13ec" stroke-width="2"></path>
+<path class="opacity-30" d="M0 50 Q 125 10 250 50 T 500 50 T 750 50 T 1000 50" fill="none" stroke="#5b13ec" stroke-width="1.5"></path>
+<path d="M0 50 C 100 0, 150 100, 250 50 S 400 0, 500 50 S 650 100, 750 50 S 900 0, 1000 50" fill="none" stroke="#5b13ec" stroke-width="2.5"></path>
+</svg>
+</div>
+<div class="flex flex-col items-center gap-3 z-10 translate-y-2">
+<button id="micButton" onclick="toggleRecording()" class="flex items-center justify-center w-16 h-16 bg-primary rounded-full transition-all duration-300 mic-button-glow hover:shadow-[0_0_55px_rgba(91,19,236,0.9)] active:scale-95 group-hover:scale-105">
+<span id="micIcon" class="material-symbols-outlined text-white text-3xl">mic</span>
+</button>
+<div class="text-center">
+<p class="text-slate-500 text-sm font-medium">Recording duration: 2–6 seconds</p>
+<h3 class="text-3xl font-medium text-white">Sing a single note clearly</h3>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="w-full flex flex-col items-center">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full mb-5">
+<div class="glass-panel rounded-xl p-6 flex flex-col justify-between">
+<div>
+<span class="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Detected Pitch</span>
+<div class="mt-4 flex items-baseline gap-2">
+<span id="detectedPitch" class="text-4xl font-bold text-primary-400">0</span>
+<span class="text-2xl text-slate-500 font-medium">Hz</span>
+</div>
+</div>
+<div class="mt-6 flex items-center text-xs text-slate-500 min-h-[1rem]"></div>
+</div>
+<div class="glass-panel rounded-xl p-6 flex flex-col justify-between">
+<div>
+<span class="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Target Note</span>
+<div class="mt-4 flex items-baseline gap-2">
+<span id="detectedNote" class="text-4xl font-bold text-white">C3</span>
+<span class="text-2xl text-slate-500 font-medium">(130.8 Hz)</span>
+</div>
+</div>
+<div class="mt-6 flex items-center text-xs text-slate-500 min-h-[1rem]"></div>
+</div>
+<div class="glass-panel rounded-xl p-6 flex flex-col justify-between">
+<div>
+<span class="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Confidence Score</span>
+<div class="mt-4">
+<div class="flex items-center gap-3">
+<span id="confidenceScore" class="text-4xl font-bold text-white">0%</span>
+<span id="optimalBadge" class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded text-[10px] font-bold uppercase" style="display: none;">Optimal</span>
+</div>
+</div>
+</div>
+<div class="mt-6">
+<div class="h-1.5 w-full bg-white/5 rounded-full overflow-hidden">
+<div id="confidenceBar" class="h-full bg-emerald-500 w-[0%] rounded-full shadow-[0_0_8px_rgba(16,185,129,0.5)]"></div>
+</div>
+</div>
+</div>
+</div>
+<div id="tuneStatusCard" class="w-full max-w-2xl mb-4 glass-panel rounded-2xl p-6 text-center" style="display: none;">
+<div class="flex flex-col items-center gap-4">
+<span class="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Pitch Analysis</span>
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-4xl" id="tuneStatusIcon">music_note</span>
+<h2 id="tuneStatusText" class="text-3xl font-bold">In Tune</h2>
+</div>
+<p id="tuneStatusDescription" class="text-slate-400 text-sm max-w-md">Your pitch is accurate and on target!</p>
+</div>
+</div>
+<div id="resultsActions" class="flex flex-col items-center gap-3 mb-4" style="display: none;">
+<button onclick="resetAnalysis()" class="flex items-center gap-2 text-slate-400 hover:text-white transition-colors py-2 px-4 rounded-lg border border-white/5 hover:border-white/20 bg-white/5">
+<span class="material-symbols-outlined text-xl">refresh</span>
+<span class="font-semibold text-sm">Clear &amp; Record Again</span>
+</button>
+</div>
+</div>
+</main>
+<script>
+const audioInput = document.getElementById("audioInput");
+let isRecording = false;
+let recordingTimeout;
+let recordingStream = null;
+let recordingContext = null;
+let sourceNode = null;
+let processorNode = null;
+let pcmChunks = [];
+const TARGET_NOTE = "C3";
+
+async function sendForAnalysis(formData) {
+  const response = await fetch("/analyze", {
+    method: "POST",
+    body: formData
+  });
+
+  let data = null;
+  const raw = await response.text();
+  try {
+    data = JSON.parse(raw);
+  } catch (_e) {
+    if (!response.ok) {
+      throw new Error(`Request failed (${response.status})`);
+    }
+    throw new Error("Invalid response from backend");
+  }
+
+  if (!response.ok) {
+    throw new Error(data?.error || `Request failed (${response.status})`);
+  }
+
+  if (data?.error) {
+    throw new Error(data.error);
+  }
+
+  return data;
+}
+
+function encodeWavFromPcm(chunks, sampleRate) {
+  const totalLength = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  const interleaved = new Float32Array(totalLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    interleaved.set(chunk, offset);
+    offset += chunk.length;
+  }
+
+  const buffer = new ArrayBuffer(44 + interleaved.length * 2);
+  const view = new DataView(buffer);
+
+  const writeString = (off, str) => {
+    for (let i = 0; i < str.length; i += 1) {
+      view.setUint8(off + i, str.charCodeAt(i));
+    }
+  };
+
+  writeString(0, "RIFF");
+  view.setUint32(4, 36 + interleaved.length * 2, true);
+  writeString(8, "WAVE");
+  writeString(12, "fmt ");
+  view.setUint32(16, 16, true); // PCM chunk size
+  view.setUint16(20, 1, true);  // PCM format
+  view.setUint16(22, 1, true);  // Mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true); // byte rate
+  view.setUint16(32, 2, true); // block align
+  view.setUint16(34, 16, true); // bits per sample
+  writeString(36, "data");
+  view.setUint32(40, interleaved.length * 2, true);
+
+  let pos = 44;
+  for (let i = 0; i < interleaved.length; i += 1) {
+    const sample = Math.max(-1, Math.min(1, interleaved[i]));
+    view.setInt16(pos, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    pos += 2;
+  }
+
+  return new Blob([buffer], { type: "audio/wav" });
+}
+
+async function finalizeRecordingAndAnalyze() {
+  const sampleRate = recordingContext ? recordingContext.sampleRate : 44100;
+  const audioBlob = encodeWavFromPcm(pcmChunks, sampleRate);
+  const formData = new FormData();
+  formData.append("audio", audioBlob, "recording.wav");
+
+  try {
+    const data = await sendForAnalysis(formData);
+    updateResults(data);
+  } catch (error) {
+    console.error(error);
+    alert(error.message || "Analysis failed");
+  }
+}
+
+// Toggle recording function
+async function toggleRecording() {
+  if (!isRecording) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        }
+      });
+      recordingStream = stream;
+      pcmChunks = [];
+      
+      // Change button appearance to recording state
+      const micButton = document.getElementById("micButton");
+      const micIcon = document.getElementById("micIcon");
+      micButton.classList.add("bg-red-500");
+      micButton.classList.remove("bg-primary");
+      micIcon.innerText = "stop";
+
+      recordingContext = new (window.AudioContext || window.webkitAudioContext)();
+      sourceNode = recordingContext.createMediaStreamSource(stream);
+      processorNode = recordingContext.createScriptProcessor(4096, 1, 1);
+
+      processorNode.onaudioprocess = (event) => {
+        if (!isRecording) return;
+        const channelData = event.inputBuffer.getChannelData(0);
+        pcmChunks.push(new Float32Array(channelData));
+      };
+
+      sourceNode.connect(processorNode);
+      processorNode.connect(recordingContext.destination);
+      isRecording = true;
+      
+      // Auto-stop after 6 seconds
+      recordingTimeout = setTimeout(() => {
+        if (isRecording) {
+          stopRecording();
+        }
+      }, 6000);
+      
+    } catch (error) {
+      console.error("Microphone access denied:", error);
+      alert("Microphone access is required for recording. Please allow microphone permission.");
+    }
+  } else {
+    stopRecording();
+  }
+}
+
+async function stopRecording() {
+  if (!isRecording) return;
+
+  isRecording = false;
+  clearTimeout(recordingTimeout);
+
+  if (processorNode) {
+    processorNode.disconnect();
+    processorNode.onaudioprocess = null;
+    processorNode = null;
+  }
+
+  if (sourceNode) {
+    sourceNode.disconnect();
+    sourceNode = null;
+  }
+
+  if (recordingStream) {
+    recordingStream.getTracks().forEach((track) => track.stop());
+    recordingStream = null;
+  }
+
+  if (recordingContext) {
+    await recordingContext.close();
+    recordingContext = null;
+  }
+  
+  // Reset button appearance
+  const micButton = document.getElementById("micButton");
+  const micIcon = document.getElementById("micIcon");
+  micButton.classList.remove("bg-red-500");
+  micButton.classList.add("bg-primary");
+  micIcon.innerText = "mic";
+
+  if (pcmChunks.length > 0) {
+    await finalizeRecordingAndAnalyze();
+  }
+}
+
+function updateResults(data) {
+  if (data.error) {
+    alert(data.error);
+    return;
+  }
+
+  document.getElementById("detectedPitch").innerText =
+    Number(data.average_pitch || 0).toFixed(2);
+
+  document.getElementById("detectedNote").innerText =
+    TARGET_NOTE;
+
+  // Show results actions section
+  document.getElementById("resultsActions").style.display = "flex";
+  
+  // Show and update tune status card
+  const tuneStatusCard = document.getElementById("tuneStatusCard");
+  const tuneStatusText = document.getElementById("tuneStatusText");
+  const tuneStatusIcon = document.getElementById("tuneStatusIcon");
+  const tuneStatusDescription = document.getElementById("tuneStatusDescription");
+  
+  tuneStatusCard.style.display = "block";
+
+  if (data.status && data.classification) {
+    // Update tune status card based on classification
+    if (data.classification === "in_tune") {
+      // Card styling
+      tuneStatusText.innerText = "In Tune";
+      tuneStatusText.className = "text-3xl font-bold text-emerald-400";
+      tuneStatusIcon.innerText = "check_circle";
+      tuneStatusIcon.className = "material-symbols-outlined text-4xl text-emerald-400";
+      tuneStatusDescription.innerText = "Perfect! Your pitch is accurate and on target.";
+      
+    } else if (data.classification === "slightly_off") {
+      // Card styling
+      tuneStatusText.innerText = "Slightly Off";
+      tuneStatusText.className = "text-3xl font-bold text-yellow-400";
+      tuneStatusIcon.innerText = "warning";
+      tuneStatusIcon.className = "material-symbols-outlined text-4xl text-yellow-400";
+      tuneStatusDescription.innerText = "Close, but needs minor adjustment to be perfectly in tune.";
+      
+    } else { // off_tune
+      // Card styling
+      tuneStatusText.innerText = "Completely Off";
+      tuneStatusText.className = "text-3xl font-bold text-red-400";
+      tuneStatusIcon.innerText = "cancel";
+      tuneStatusIcon.className = "material-symbols-outlined text-4xl text-red-400";
+      tuneStatusDescription.innerText = "Your pitch is significantly off target. Try again!";
+    }
+  }
+
+  // Update confidence score if provided by backend
+  if (data.confidence_score !== undefined) {
+    const score = parseFloat(data.confidence_score);
+    const scoreElement = document.getElementById("confidenceScore");
+    const barElement = document.getElementById("confidenceBar");
+    const badgeElement = document.getElementById("optimalBadge");
+    
+    scoreElement.innerText = score + "%";
+    barElement.style.width = score + "%";
+    
+    // Change color based on score
+    if (score === 0) {
+      scoreElement.className = "text-4xl font-bold text-white";
+      barElement.className = "h-full bg-white/20 rounded-full";
+      badgeElement.style.display = "none";
+    } else if (score < 50) {
+      scoreElement.className = "text-4xl font-bold text-red-400";
+      barElement.className = "h-full bg-red-500 rounded-full shadow-[0_0_8px_rgba(239,68,68,0.5)]";
+      badgeElement.style.display = "none";
+    } else if (score < 80) {
+      scoreElement.className = "text-4xl font-bold text-yellow-400";
+      barElement.className = "h-full bg-yellow-500 rounded-full shadow-[0_0_8px_rgba(234,179,8,0.5)]";
+      badgeElement.style.display = "none";
+    } else {
+      scoreElement.className = "text-4xl font-bold text-emerald-400";
+      barElement.className = "h-full bg-emerald-500 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.5)]";
+      badgeElement.style.display = "inline-block";
+    }
+  }
+}
+
+function resetAnalysis() {
+  // Reset all values to initial state
+  document.getElementById("detectedPitch").innerText = "0";
+  document.getElementById("detectedNote").innerText = TARGET_NOTE;
+  document.getElementById("confidenceScore").innerText = "0%";
+  document.getElementById("confidenceScore").className = "text-4xl font-bold text-white";
+  document.getElementById("confidenceBar").style.width = "0%";
+  document.getElementById("confidenceBar").className = "h-full bg-white/20 rounded-full";
+  document.getElementById("optimalBadge").style.display = "none";
+  document.getElementById("resultsActions").style.display = "none";
+  document.getElementById("tuneStatusCard").style.display = "none";
+  
+  // Clear file input
+  document.getElementById("audioInput").value = "";
+}
+
+
+audioInput.addEventListener("change", async () => {
+  const file = audioInput.files[0];
+  if (!file) return;
+
+  const formData = new FormData();
+  formData.append("audio", file);
+
+  try {
+    const data = await sendForAnalysis(formData);
+    updateResults(data);
+
+  } catch (error) {
+    console.error(error);
+    alert(error.message || "Analysis failed");
+  }
+});
+
+document.getElementById("detectedNote").innerText = TARGET_NOTE;
+</script>
+
+</body></html>
